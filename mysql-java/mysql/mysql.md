@@ -29,37 +29,102 @@ MySQL Database Service is a fully managed service, running on Oracle Cloud Infra
     ```
 ## Task 2: Install MySQL
 
-* Option 1: Install MySQL Database Service
-* Option 2: Install MySQL inside the Kubernetes cluster
-* Or both !
+* Option 1 - Advised: Install MySQL inside the Kubernetes cluster
+* Option 2 - Optional: Install MySQL Database Service
 
-## Option 1 - Part 1: Install MySQL Database Service
+## Option 1: Install MySQL inside the Kubernetes cluster
+
+For reference, the explanation on how to install MySQL in Kubernetes is here:
+- [https://kubernetes.io/docs/tasks/run-application/run-single-instance-stateful-application/](https://kubernetes.io/docs/tasks/run-application/run-single-instance-stateful-application/)
+
+The git repository contains an example to create a MySQL server with username/password = root/Welcome___1
+
+```
+<copy>cd oke_mysql_java_101
+kubectl create -f setup/oke_mysql.yaml
+</copy>
+```
+
+To allow the connection to the MySQL database from your Oracle Cloud Shell, you need
+to run the following MySQL commands:
+
+```bash
+<copy>kubectl exec -it deployment/mysql -- bash
+bash# mysql -uroot -pWelcome___1
+mysql> CREATE USER 'root'@'%' IDENTIFIED BY 'Welcome___1';
+mysql> GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
+mysql> exit
+bash# exit
+</copy>
+```
+
+This will connect to MySQL in the container. And create a user that may log in from the shell.
+
+Then forward the MySQL port to your Oracle Cloud Shell and check if it works:
+
+```bash
+<copy>kubectl port-forward deployment/mysql 3306 &
+mysqlsh root@127.0.0.1:3306 --password=Welcome___1 --sql
+</copy>
+```
+
+Now we will create a database and a table with some data:
+
+```mysql
+<copy>show databases;
+create database db1;
+use db1;
+```
+
+```mysql
+CREATE TABLE t1 (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(20) NOT NULL
+);
+insert into t1( name ) values ('DOLPHIN');
+insert into t1( name ) values ('TIGER');
+insert into t1( name ) values ('PENGUIN');
+insert into t1( name ) values ('LION');
+select * from t1;
+</copy>
+```
+
+Disconnect from the database, we are finished with the creation!
+
+```mysql
+\exit
+```
+
+## Optional - Option 2 - Part 1: Install MySQL Database Service
+
+**This is a supplementary option you can run as an extra exercise.  You do not need this for the continuation of the lab.**
 
 To install the Heatwave MySQL Database service, follow these steps:
 
-1. In the Oracle Cloud Menu, go to Database / Heatwave MySQL. Click "Create DB System"
+1. In the Oracle Cloud Menu, go to Database / Heatwave MySQL /.DB System. Click "Create DB System"
 
-	![MySQL Before Create](images/mysql-before-create.png)
+![MySQL Before Create](images/mysql-before-create-1.png)
 
 2. Please use these paramaters:
     - Type: Development or Test
     - Name: mysql
     - Username: root
     - Password (2x): Welcome___1 
+    - Setup: Standalone
     - In Configure Networking, choose the VCN that was created by the OKE wizard : oke-vcn-quick-cluster1-xxxxx (##2##)
     - Subnet: oke-nodesubnet-quick-cluster1-xxxx-regional (##3##)
 
-	![MySQL Create](images/mysql-create.png)
+![MySQL Create](images/mysql-create-1.png)
 
-    - Choose to enable or disable Heatwave.
+- Leave the other parameters unchanged.
 
 3. Click Create.
 
 4. When the database is installed. Go to the tab connection, please note the Private IP Address (##4##). The MySQL port will be 3306.
 
-	![MySQL IP](images/mysql-ip.png)
+![MySQL IP](images/mysql-ip-1.png)
 
-## Option 1 - Part 2: Create a bastion to create a SSH Tunnel to our MySQL DB System
+## Option 2 - Part 2: Create a bastion to create a SSH Tunnel to our MySQL DB System
 
 Let's install a Bastion. A longer explanation is available here: [https://blogs.oracle.com/mysql/post/using-oci-cloud-shell-bastion-with-mysql-database-service](https://blogs.oracle.com/mysql/post/using-oci-cloud-shell-bastion-with-mysql-database-service)
 
@@ -121,63 +186,21 @@ Let's install a Bastion. A longer explanation is available here: [https://blogs.
           - Add & at the end of the command to run in background
 
 	Example
-     
-	```
+
+	```bash
 	<copy>ssh -4 -oHostKeyAlgorithms=+ssh-ed25519 -N -L 3306:10.0.10.2:3306 -p 22 ocid1.bastionsession.oc1.eu-frankfurt-1.abcdefgxxcujoii55b7kq@host.bastion.eu-frankfurt-1.oci.oraclecloud.com &
 	</copy>
 	````
 
 	Connect to the database
 
-	```
+	```bash
 	<copy>mysqlsh root@127.0.0.1:3306 --password=Welcome___1 --sql
-	\exit
 	</copy>
 	```
 
-Note the command to connect to the database (##1##)
+5. Create the database and the table
 
-## Option 2: Install MySQL inside the Kubernetes cluster
-
-For reference, the explanation on how to install MySQL in Kubernetes is here:
-- [https://kubernetes.io/docs/tasks/run-application/run-single-instance-stateful-application/](https://kubernetes.io/docs/tasks/run-application/run-single-instance-stateful-application/)
-
-The git repository contains an example to create a MySQL server with username/password = root/Welcome___1
-
-```
-<copy>cd oke_mysql_java_101
-kubectl create -f setup/oke_mysql.yaml 
-</copy>
-```
-
-To allow the connection to the MySQL database from your Oracle Cloud Shell, you need
-to run the following MySQL commands:
-
-```
-<copy>kubectl exec -it deployment/mysql -- bash
-bash# mysql -uroot -pWelcome___1
-mysql> CREATE USER 'root'@'%' IDENTIFIED BY 'Welcome___1';
-mysql> GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
-mysql> exit
-bash# exit
-</copy>
-```
-This will connect to MySQL in the container. And create a user that may log in from the shell.
-
-Then forward the MySQL port to your Oracle Cloud Shell and check if it works:
-
-```
-<copy>kubectl port-forward deployment/mysql 3306 &
-mysqlsh root@127.0.0.1:3306 --password=Welcome___1 --sql
-\exit
-</copy>
-```
-
-Note the command to connect to the database (##1##)
-
-## Task 3: Create the table
-
-Connect to the database using command (##1##). Run this:
 ```
 <copy>show databases;
 create database db1;

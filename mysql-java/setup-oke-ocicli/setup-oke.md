@@ -1,4 +1,4 @@
-# Create Oracle Container Engine for Kubernetes (OKE) on Oracle Cloud Infrastructure (OCI) #
+# Create Oracle Container Engine for Kubernetes (OKE) on Oracle Cloud Infrastructure (OCI)
 
 ## Introduction
 
@@ -20,12 +20,6 @@ In this lab, you will:
 
 You must have an [Oracle Cloud Infrastructure](https://cloud.oracle.com/en_US/cloud-infrastructure) enabled account.
 
-To create the Container Engine for Kubernetes (OKE), complete the following steps:
-
-- Create the network resources (VCN, subnets, security lists, etc.)
-- Create a cluster
-- Create a `NodePool`
-
 This tutorial shows you the way the *Quick Start* feature creates and configures all the necessary resources for a three node Kubernetes cluster. All the nodes will be deployed in different availability domains to ensure high availability.
 
 For more information about OKE and custom cluster deployment, see the [Oracle Container Engine](https://docs.cloud.oracle.com/iaas/Content/ContEng/Concepts/contengoverview.htm) documentation.
@@ -34,17 +28,23 @@ For more information about OKE and custom cluster deployment, see the [Oracle Co
 
 The *Quick Create* feature uses the default settings to create a *quick cluster* with new network resources as required. This approach is the fastest way to create a new cluster. If you accept all the default values, you can create a new cluster in just a few clicks. New network resources for the cluster are created automatically, along with a node pool and three worker nodes.
 
+Before starting the OKE creation, validate the available **Cloud Shell Architecture**.  Because we will be using Cloud Shell to generate  Docker images in this lab, the same architecture is required for Cloud Shell and the Worker Nodes of the cluster.
+
+- Open the Cloud Shell
+- Click on the **Actions** button, and select **Architecture**
+- Note the **Current Architecture**: this is either ARM or X86_64.  
+
 In the Console, open the navigation menu. Go to *Developer Services* and select **Container Clusters (OKE)**.
 
-![](images/010.clusters.png)
+![](images/010.clusters-1.png)
 
 On the Cluster List page, click **Create Cluster**.
 
-![](images/020.create.cluster.png)
+![](images/020.create.cluster-1.png)
 
 In the Create Cluster Solution dialog, select *Quick Create* and click **Submit**.
 
-![](images/030.quick.create.png)
+![](images/030.quick.create-1.png)
 
 **Quick Create** will create a new cluster with default settings, along with new network resources for the new cluster.
 
@@ -52,24 +52,47 @@ Specify the following configuration details on the Cluster Creation page:
 - **Name**: The name of the cluster. Leave the default value.
 - **Compartment**: The name of the compartment. Leave the default value.
 - **Kubernetes version**: The version of Kubernetes. Leave the default value.
-- **Choose Visibility Type**: Is the cluster going to be routable or not. Leave the default *Private* value.
+- **Kubernetes API endpoint**: Is the cluster hosted on a public subnet with a public IP, allowing you to access it from your PC.  Leave the default **Public Endpoint** value.
 - **Node Type**: Choose Managed
-- **Shape**: The shape to use for each node in the node pool. The shape determines the number of CPUs and the amount of memory allocated to each node. The list shows only those shapes available in your tenancy that are supported by OKE. Select the available *VM.Standard.E6.Flex*.
+- **Kubernetes Worker Nodes**: these are the worker nodes on a public or private network.  Keep the default **Private**.
+- **Shape and Image**: The shape to use for each node in the node pool. The shape determines the number of CPUs and the amount of memory allocated to each node. The list shows only those shapes available in your tenancy that are supported by OKE.
+Cloud Shell Architecture = **X86_64**: the default **VM.Standard.E3.Flex** is correct.
+Cloud Shell Architecture = **ARM**: choose an Ampere shape, for example **VM.Standard.Ampere.Generic**
 - **Number of nodes**: The number of worker nodes to create. Leave the default value, *3*
+- Leave the **Advanced options** unchanged.
 
-![](images/040.quick.details.png)
+![](images/041.quick.details.png)
+![](images/042.quick.details.png)
+![](images/043.quick.details.png)
+![](images/044.quick.details.png)
 
 Click **Next** to review the details you entered for the new cluster.
 
-On the *Review* page, click **Submit** to create the new network resources and the new cluster.
+On the *Review* page, click **Create Cluster** to create the new network resources and the new cluster.
 
-![](images/050.quick.review.png)
+![](images/050.quick.review-1.png)
+
+You will be asked if you want to create a **Basic Cluster**. Leave the box unchecked and click **Continue**
+
+![](images/051.quick.review.png)
 
 You see the network resources being created for you.
 
-![](images/060.quick.submitted.png)
+![](images/060.quick.submitted-1.png)
 
-Wait until request to create node pool is initiated and then click **Close**. Then the new cluster is shown on the *Cluster Details* page. When the master nodes are created the new cluster gains a green status of *Active* (it takes about 7 minutes). You may continue your labs then.
+Wait until the request to create a node pool is initiated and then click **Close**. Then the new cluster is shown on the *Cluster Details* page. When the master nodes are created the new cluster gains a green status of *Active* (it takes about 7 minutes). You may continue your labs then.
+
+**Special Remark for Oracle Internal tenancies**
+
+*Not applicable for Trial or Customer-owned tenancies*
+
+If you are running your lab on an Oracle Internal tenancy you might be subject to an extra security constraint: the requirement to **only use Compute Nodes running IMDS v2.**. The standard OKE Creation wizard will generate nodes with IMDS v1, and you willl see an error in the creation of the Node Pool: "Needs Attention".  In case you hit this issue, you can update the Node Pool configuration with the following command in Cloud Shell.  Make sure to have the Node Pool OCID available as a parameter
+
+```bash
+oci ce node-pool update --node-pool-id "$node_pool_ocid" --node-metadata '{"areLegacyImdsEndpointsDisabled":"true"}'
+```
+
+After executing this command, your Node Pool will go into *Updating* state, then the compute nodes should be created correctly.
 
 ## Task 2: Configure `kubectl` (Kubernetes Cluster CLI)
 
@@ -79,17 +102,24 @@ You will use Cloud Shell to complete this workshop.
 
 In order for `kubectl` to find and access a Kubernetes cluster, it needs a `kubeconfig` file. This will be generated using the OCI CLI which is pre-authenticated, so there’s no setup to do before you can start using it.
 
-Click **Access Kubeconfig** on your cluster detail page. (If you moved away from that page, then open the navigation menu and under **Developer Services**, select **Clusters**. Select your cluster and go the detail page.)
+Click **Quick start: Deploy sample app** on your cluster detail page. (If you moved away from that page, then open the navigation menu and under **Developer Services**, select **Clusters**. Select your cluster and go the detail page.)
 
-![](images/080.ocishell.access.config.png)
+![](images/081.ocishell.access.config.png)
+
+Now click the **Access cluster** button
+
+![](images/082.ocishell.access.config.png)
+
 
 A dialog appears which offers to open Cloud Shell and contains the customized OCI command that you need to execute, to create a Kubernetes configuration file.
 
-Leave the default *Cloud Shell Access* and first select the **Copy** link to copy the `oci ce...` command to Cloud Shell, then close the configuration dialog before you paste the command into the terminal.
+![](images/100.ocishell.config.dialog.launch.shell-1.png)
+
+**First** select the **Copy** link to copy the `oci ce...` command to Cloud Shell
 
 Now click the **Launch Cloud Shell** to open the built in console.
 
-![](images/100.ocishell.config.dialog.launch.shell.png)
+![](images/101.ocishell.config.dialog.launch.shell.png)
 
 Copy the command from the clipboard (Ctrl+V or right click and copy) into the Cloud Shell and execute.
 
@@ -112,8 +142,6 @@ NAME        STATUS   ROLES   AGE    VERSION
 If you see the node's information, then the configuration was successful.
 
 You can always minimize and restore the terminal size at any time using the buttons on the top right corner of the Cloud Shell.
-
-![](images/110.ocishell.config.complete.png)
 
 You may now **proceed to the next lab**.
 
